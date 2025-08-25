@@ -1,0 +1,40 @@
+const CALENDAR_ID = '62afedf5d89f02d8434d05cddf8ac24682879bf71b822575dee3479e1f70c4e8@group.calendar.google.com';
+const SHEET_NAME = 'Records';
+
+function dumpCalendarRecords() {
+  const cal = CalendarApp.getCalendarById(CALENDAR_ID);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+
+  // Fresh rebuild each run
+  sheet.clear();
+  sheet.appendRow(['Title', 'Description', 'Date', 'Meeting Length (minutes)', 'Guest Name']);
+
+  // Window
+  const now = new Date();
+  const start = new Date(now); start.setDate(start.getDate() - 0);
+  const end   = new Date(now); end.setDate(end.getDate() + 7);
+
+  // Only events with "Record" in title
+  const events = cal.getEvents(start, end).filter(e => (e.getTitle() || '').includes('Record'));
+
+  events.forEach(e => {
+    const title = e.getTitle() || '';
+    const desc = e.getDescription() || '';
+    const startTime = e.getStartTime();
+    const lengthMin = Math.round((e.getEndTime() - e.getStartTime()) / 60000);
+
+    // Get guest names (exclude owner). Fallback to email if name missing.
+    const guestNames = e.getGuestList(false)  // false = don't include owner
+      .map(g => g.getName() || g.getEmail() || '')
+      .filter(Boolean)
+      .join(', ');
+
+    sheet.appendRow([title, desc, startTime, lengthMin, guestNames]);
+  });
+
+  // Nicely format the Date column
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  }
+}
